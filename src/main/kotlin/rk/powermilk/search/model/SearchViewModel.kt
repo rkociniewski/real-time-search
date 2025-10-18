@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import rk.powermilk.search.constant.Numbers
 import rk.powermilk.search.service.SearchApiService
 import rk.powermilk.search.state.SearchState
 
@@ -34,9 +35,9 @@ class SearchViewModel(
     private fun observeSearchQuery() {
         scope.launch {
             searchQuery
-                .debounce(300)
+                .debounce(Numbers.THREE_HUNDRED)
                 .map { it.trim() }
-                .filter { it.length >= 3 }
+                .filter { it.length >= Numbers.THREE }
                 .distinctUntilChanged()
                 .flatMapLatest {
                     flow {

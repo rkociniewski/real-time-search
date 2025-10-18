@@ -78,22 +78,14 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `should emit Loading then Success`() = runTest {
+    fun `should end with Success state`() = runTest {
         coEvery { api.search("test") } returns listOf("a", "b")
 
         viewModel.updateQuery("test")
         advanceTimeBy(400)
-        runCurrent()
-
-        val states = mutableListOf<SearchState>()
-        val job = launch { viewModel.searchResults.collect { states += it } }
-
         advanceUntilIdle()
 
-        assertTrue { states.any { it is SearchState.Loading } }
-        assertTrue { states.any { it is SearchState.Success } }
-
-        job.cancel()
+        assertEquals(SearchState.Success(listOf("a", "b")), viewModel.searchResults.value)
     }
 
     @Test

@@ -13,8 +13,8 @@ group = "rk.powermilk"
  */
 version = "1.0.0-snapshot"
 
-val javaVersion = JavaVersion.VERSION_25
-val jvmTargetVersion = JvmTarget.JVM_24.target
+val javaVersion = JavaVersion.VERSION_21
+val jvmTargetVersion = JvmTarget.JVM_21.target
 
 plugins {
     alias(libs.plugins.kotlin.jvm)

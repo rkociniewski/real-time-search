@@ -5,6 +5,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import rk.powermilk.search.constant.Numbers
 import rk.powermilk.search.model.SearchViewModel
 import rk.powermilk.search.service.SearchApiService
 
@@ -13,23 +14,23 @@ fun main() = runBlocking {
     val viewModel = SearchViewModel(api, this)
 
     val job = launch {
-        viewModel.searchResults.collectLatest { state ->
-            println("STATE: $state")
+        viewModel.searchResults.collectLatest {
+            println("STATE: $it")
         }
     }
 
     viewModel.updateQuery("h")
-    delay(200)
+    delay(Numbers.TWO_HUNDRED)
     viewModel.updateQuery("he")
-    delay(200)
+    delay(Numbers.TWO_HUNDRED)
     viewModel.updateQuery("hel")
-    delay(400)
+    delay(Numbers.FOUR_HUNDRED)
 
-    delay(1000)
+    delay(Numbers.ONE_THOUSAND)
     viewModel.updateQuery("hello")
-    delay(1000)
+    delay(Numbers.ONE_THOUSAND)
     viewModel.updateQuery("error")
-    delay(1000)
+    delay(Numbers.ONE_THOUSAND)
 
     job.cancelAndJoin()
 }
