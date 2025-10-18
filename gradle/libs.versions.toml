@@ -4,12 +4,12 @@ test-logger = "4.0.0"
 dokka = "2.0.0"
 detekt = "1.23.8"
 junit = "6.0.0"
-jackson = "3.0.0"
+kotlinx = "1.10.2"
 
 [libraries]
 detekt = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
 junit-params = { module = "org.junit.jupiter:junit-jupiter-params", version.ref = "junit" }
-jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
+kotlinx = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx" }
 
 [libraries.test-junit5]
 module = "org.jetbrains.kotlin:kotlin-test-junit5"

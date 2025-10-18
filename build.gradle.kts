@@ -13,8 +13,8 @@ group = "rk.powermilk"
  */
 version = "1.0.0-snapshot"
 
-val javaVersion = JavaVersion.VERSION_21
-val jvmTargetVersion = JvmTarget.JVM_21.target
+val javaVersion = JavaVersion.VERSION_24
+val jvmTargetVersion = JvmTarget.JVM_24.target
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -36,6 +36,7 @@ java {
 // dependencies
 dependencies {
     detektPlugins(libs.detekt)
+    implementation(libs.kotlinx)
     testImplementation(libs.junit.params)
     testImplementation(kotlin("test"))
 }
