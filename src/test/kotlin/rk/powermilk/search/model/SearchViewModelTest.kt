@@ -116,4 +116,20 @@ class SearchViewModelTest {
     fun `should start in Idle state`() {
         assertEquals(SearchState.Idle, viewModel.searchResults.value)
     }
+
+    @Test
+    fun `should emit Error when API throws exception`() = runTest {
+        coEvery { api.search("fail") } throws RuntimeException("Network error")
+
+        val states = mutableListOf<SearchState>()
+        val job = launch { viewModel.searchResults.collect { states += it } }
+
+        viewModel.updateQuery("fail")
+        advanceTimeBy(400)
+        runCurrent()
+
+        assertEquals(SearchState.Error("Network error"), viewModel.searchResults.value)
+
+        job.cancel()
+    }
 }

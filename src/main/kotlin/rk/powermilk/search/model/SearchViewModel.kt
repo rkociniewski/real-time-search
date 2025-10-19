@@ -18,19 +18,44 @@ import rk.powermilk.search.constant.Numbers
 import rk.powermilk.search.service.SearchApiService
 import rk.powermilk.search.state.SearchState
 
+/**
+ * ViewModel responsible for handling search logic and managing UI state.
+ *
+ * It observes user input in real-time, debounce frequent changes,
+ * and triggers network search requests through [SearchApiService].
+ * The result of each query is exposed as a [StateFlow] of [SearchState].
+ *
+ * @property api The API service used to perform search requests.
+ * @property scope The [CoroutineScope] in which asynchronous operations are launched.
+ */
 class SearchViewModel(
     private val api: SearchApiService,
     private val scope: CoroutineScope
 ) {
+    /** Holds the current search query entered by the user. */
     private val searchQuery = MutableStateFlow("")
 
+    /** Backing property for [searchResults]. */
     private val _searchResults = MutableStateFlow<SearchState>(SearchState.Idle)
+
+    /**
+     * A [StateFlow] representing the current UI state of the search screen.
+     * Possible states include [SearchState.Idle], [SearchState.Loading],
+     * [SearchState.Success], and [SearchState.Error].
+     */
     val searchResults: StateFlow<SearchState> = _searchResults.asStateFlow()
 
     init {
         observeSearchQuery()
     }
 
+    /**
+     * Observes the [searchQuery] and reacts to changes.
+     * - Applies a debounce to prevent unnecessary API calls.
+     * - Filters out short or identical queries.
+     * - Emits [SearchState.Loading] before fetching results.
+     * - Emits [SearchState.Success] or [SearchState.Error] depending on outcome.
+     */
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private fun observeSearchQuery() {
         scope.launch {
@@ -52,6 +77,12 @@ class SearchViewModel(
         }
     }
 
+    /**
+     * Updates the current search query.
+     * Calling this method triggers the reactive search process.
+     *
+     * @param query The new query string provided by the user.
+     */
     fun updateQuery(query: String) {
         searchQuery.value = query
     }

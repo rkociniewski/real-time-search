@@ -102,12 +102,33 @@ tasks.jacocoTestReport {
         csv.required.set(false)
     }
 
+
+    classDirectories.setFrom(
+        files(
+            classDirectories.files.map {
+                fileTree(it) {
+                    exclude(
+                        "**/MainKt$*.class",
+                    )
+                }
+            }
+        )
+    )
+
     finalizedBy(tasks.jacocoTestCoverageVerification)
 }
 
 tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.jacocoTestReport)
+    classDirectories.setFrom(tasks.jacocoTestReport.get().classDirectories)
+
+    val excludesList = listOf(
+        "rk.powermilk.search.MainKt*",
+    )
+
     violationRules {
         rule {
+            excludes = excludesList
             limit {
                 minimum = "0.75".toBigDecimal()
             }
@@ -117,6 +138,7 @@ tasks.jacocoTestCoverageVerification {
             enabled = true
             element = "CLASS"
             includes = listOf("rk.*")
+            excludes = excludesList
 
             limit {
                 counter = "LINE"

@@ -1,5 +1,10 @@
 package rk.powermilk.search.constant
 
+/**
+ * Centralized numeric constants used throughout the application.
+ *
+ * This object improves readability and avoids magic numbers in code.
+ */
 object Numbers {
     const val THREE = 3
     const val TWO_HUNDRED = 200L
