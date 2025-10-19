@@ -23,12 +23,22 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
+/**
+ * Unit tests for [SearchViewModel].
+ *
+ * These tests verify the ViewModel's behavior when handling user input,
+ * debounce timing, error conditions, and interaction with [SearchApiService].
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var api: SearchApiService
     private lateinit var viewModel: SearchViewModel
 
+    /**
+     * Sets up the test environment by providing a test dispatcher
+     * and initializing the ViewModel with a mocked API service.
+     */
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(testDispatcher)
@@ -36,11 +46,18 @@ class SearchViewModelTest {
         viewModel = SearchViewModel(api, CoroutineScope(testDispatcher))
     }
 
+    /**
+     * Resets the main dispatcher after each test.
+     */
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
     }
 
+    /**
+     * Ensures that short queries (less than three characters)
+     * do not trigger API calls, even after debounce delay.
+     */
     @Test
     fun `should not trigger API for short queries`() = runTest {
         coEvery { api.search(any()) } returns emptyList()
@@ -53,6 +70,10 @@ class SearchViewModelTest {
         coVerify(exactly = 0) { api.search(any()) }
     }
 
+    /**
+     * Ensures that when multiple queries are entered in quick succession,
+     * previous API calls are cancelled and only the latest one completes.
+     */
     @Test
     fun `should cancel previous searches and emit only latest result`() = runTest {
         coEvery { api.search("hel") } coAnswers {
@@ -77,6 +98,10 @@ class SearchViewModelTest {
         coVerify(exactly = 1) { api.search("hello") }
     }
 
+    /**
+     * Verifies that a valid query eventually leads to a [SearchState.Success] state
+     * containing the expected search results.
+     */
     @Test
     fun `should end with Success state`() = runTest {
         coEvery { api.search("test") } returns listOf("a", "b")
@@ -88,6 +113,10 @@ class SearchViewModelTest {
         assertEquals(SearchState.Success(listOf("a", "b")), viewModel.searchResults.value)
     }
 
+    /**
+     * Verifies that if the API throws an exception, the ViewModel
+     * emits a [SearchState.Error] with the correct error message.
+     */
     @Test
     fun `should emit Error state when API throws`() = runTest {
         coEvery { api.search("error") } throws RuntimeException("Server error")
@@ -101,6 +130,9 @@ class SearchViewModelTest {
         assertEquals("Server error", (state as SearchState.Error).message)
     }
 
+    /**
+     * Ensures that whitespace in the search query is trimmed before sending it to the API.
+     */
     @Test
     fun `should trim whitespace before searching`() = runTest {
         coEvery { api.search("query") } returns listOf("ok")
@@ -112,11 +144,18 @@ class SearchViewModelTest {
         coVerify { api.search("query") }
     }
 
+    /**
+     * Verifies that the ViewModel starts in an [SearchState.Idle] state before any queries are made.
+     */
     @Test
     fun `should start in Idle state`() {
         assertEquals(SearchState.Idle, viewModel.searchResults.value)
     }
 
+    /**
+     * Verifies that if the API throws an exception during search,
+     * the ViewModel correctly transitions to an [SearchState.Error] state.
+     */
     @Test
     fun `should emit Error when API throws exception`() = runTest {
         coEvery { api.search("fail") } throws RuntimeException("Network error")

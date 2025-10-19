@@ -17,6 +17,7 @@ sealed class SearchState {
      * @property results The list of items returned by the API.
      */
     data class Success(val results: List<String>) : SearchState()
+
     /**
      * The error state — indicates a failure during the search process.
      *
