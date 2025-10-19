@@ -27,7 +27,7 @@ class SearchApiServiceTest {
         val result = api.search(query)
 
         assertEquals(3, result.size)
-        assertTrue(result.all { it.contains(query) })
+        assertTrue { result.all { it.contains(query) } }
     }
 }
 

@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import rk.powermilk.search.constant.Numbers
 import rk.powermilk.search.service.SearchApiService
 import rk.powermilk.search.state.SearchState
 import kotlin.test.AfterTest
@@ -168,6 +170,70 @@ class SearchViewModelTest {
         runCurrent()
 
         assertEquals(SearchState.Error("Network error"), viewModel.searchResults.value)
+
+        job.cancel()
+    }
+
+    @Test
+    fun `should not trigger search for identical consecutive queries`() = runTest {
+        coEvery { api.search("test") } returns listOf("result")
+
+        viewModel.updateQuery("test")
+        advanceTimeBy(Numbers.FOUR_HUNDRED)
+        viewModel.updateQuery("test")
+        advanceTimeBy(Numbers.FOUR_HUNDRED)
+        runCurrent()
+
+        coVerify(exactly = 1) { api.search("test") }
+    }
+
+    @Test
+    fun `should emit Idle before Success`() = runTest {
+        coEvery { api.search("test") } returns listOf("result")
+
+        val states = mutableListOf<SearchState>()
+        val job = launch {
+            viewModel.searchResults.collect { states += it }
+        }
+
+        viewModel.updateQuery("test")
+        advanceTimeBy(Numbers.FOUR_HUNDRED)
+        advanceUntilIdle()
+
+        assertTrue { states.contains(SearchState.Idle) }
+        assertTrue { states.last() is SearchState.Success }
+
+        job.cancel()
+    }
+
+    @Test
+    fun `should emit Loading before Success`() = runTest {
+        coEvery { api.search("test") } coAnswers {
+            delay(Numbers.ONE_THOUSAND)
+            listOf("result")
+        }
+
+        val states = mutableListOf<SearchState>()
+
+
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.searchResults.collect {
+                states += it
+                println("State collected: $it") // Debug
+            }
+        }
+
+        runCurrent()
+
+        viewModel.updateQuery("test")
+        advanceTimeBy(Numbers.FOUR_HUNDRED)
+        runCurrent()
+
+        advanceUntilIdle()
+
+        assertTrue { states[0] is SearchState.Idle }
+        assertTrue { states.any { it is SearchState.Loading } }
+        assertTrue { states.last() is SearchState.Success }
 
         job.cancel()
     }
