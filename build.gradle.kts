@@ -37,9 +37,11 @@ java {
 dependencies {
     detektPlugins(libs.detekt)
     implementation(libs.kotlinx)
+    testImplementation(libs.junit)
     testImplementation(libs.junit.params)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.test)
+    testImplementation(libs.turbine)
     testImplementation(kotlin("test"))
 }
 
