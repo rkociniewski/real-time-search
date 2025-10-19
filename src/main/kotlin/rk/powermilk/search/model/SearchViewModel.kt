@@ -3,6 +3,8 @@ package rk.powermilk.search.model
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,10 +29,12 @@ import rk.powermilk.search.state.SearchState
  *
  * @property api The API service used to perform search requests.
  * @property scope The [CoroutineScope] in which asynchronous operations are launched.
+ * @property retryPolicy The [RetryPolicy] for retry policy.
  */
 class SearchViewModel(
     private val api: SearchApiService,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val retryPolicy: RetryPolicy = RetryPolicy(),
 ) {
     /** Holds the current search query entered by the user. */
     private val searchQuery = MutableStateFlow("")
@@ -51,7 +55,7 @@ class SearchViewModel(
 
     /**
      * Observes the [searchQuery] and reacts to changes.
-     * - Applies a debounce to prevent unnecessary API calls.
+     * - Applies a debounced to prevent unnecessary API calls.
      * - Filters out short or identical queries.
      * - Emits [SearchState.Loading] before fetching results.
      * - Emits [SearchState.Success] or [SearchState.Error] depending on outcome.
@@ -64,14 +68,21 @@ class SearchViewModel(
                 .map { it.trim() }
                 .filter { it.length >= Numbers.THREE }
                 .distinctUntilChanged()
-                .flatMapLatest {
+                .flatMapLatest { query ->
                     flow {
                         emit(SearchState.Loading)
-                        val results = api.search(it)
+                        val results = api.search(query)
                         emit(SearchState.Success(results))
-                    }.catch { e ->
-                        emit(SearchState.Error(e.message ?: "Unknown error"))
                     }
+                        .retryWithPolicy(retryPolicy)
+                        .catch { e ->
+                            emit(
+                                SearchState.Error(
+                                    message = e.message ?: "Unknown error",
+                                    query = query
+                                )
+                            )
+                        }
                 }
                 .collect { _searchResults.value = it }
         }
@@ -85,5 +96,35 @@ class SearchViewModel(
      */
     fun updateQuery(query: String) {
         searchQuery.value = query
+    }
+
+    fun retryLastSearch() {
+        val currentState = _searchResults.value
+        if (currentState is SearchState.Error && currentState.query != null) {
+            updateQuery(currentState.query)
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun <T> Flow<T>.retryWithPolicy(policy: RetryPolicy): Flow<T> = flow {
+        var currentDelay = policy.initialDelay
+        var attempt = 0
+
+        while (true) {
+            try {
+                collect { value -> emit(value) }
+                break
+            } catch (e: Throwable) {
+                if (attempt >= policy.maxRetries || !policy.shouldRetry(e)) {
+                    throw e
+                }
+
+                attempt++
+                delay(currentDelay)
+                currentDelay = (currentDelay * policy.backoffMultiplier)
+                    .toLong()
+                    .coerceAtMost(policy.maxDelay)
+            }
+        }
     }
 }

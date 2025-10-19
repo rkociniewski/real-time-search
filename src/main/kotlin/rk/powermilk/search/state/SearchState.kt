@@ -23,5 +23,5 @@ sealed class SearchState {
      *
      * @property message The error message describing the failure.
      */
-    data class Error(val message: String, val query: String? = null) : SearchState()
+    data class Error(val message: String, val query: String? = null, val retryCount: Int = 0) : SearchState()
 }

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import rk.powermilk.search.constant.Numbers
 import rk.powermilk.search.service.SearchApiService
 import rk.powermilk.search.state.SearchState
+import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -169,7 +170,7 @@ class SearchViewModelTest {
         advanceTimeBy(400)
         runCurrent()
 
-        assertEquals(SearchState.Error("Network error"), viewModel.searchResults.value)
+        assertEquals(SearchState.Error("Network error", "fail"), viewModel.searchResults.value)
 
         job.cancel()
     }
@@ -236,5 +237,82 @@ class SearchViewModelTest {
         assertTrue { states.last() is SearchState.Success }
 
         job.cancel()
+    }
+
+    @Test
+    fun `should retry failed search automatically`() = runTest {
+        var attemptCount = 0
+        coEvery { api.search("test") } coAnswers {
+            attemptCount++
+            if (attemptCount < 3) {
+                throw IOException("Network error")
+            }
+            listOf("test result")
+        }
+
+        val policy = RetryPolicy(maxRetries = 3, initialDelay = 100L)
+        val viewModel = SearchViewModel(api, CoroutineScope(testDispatcher), policy)
+
+        viewModel.updateQuery("test")
+        advanceTimeBy(400) // Debounce
+        advanceUntilIdle()
+
+        assertEquals(3, attemptCount) // Próbował 3 razy
+        assertTrue { viewModel.searchResults.value is SearchState.Success }
+    }
+
+    @Test
+    fun `should fail after max retries`() = runTest {
+        coEvery { api.search("fail") } throws IOException("Persistent error")
+
+        val policy = RetryPolicy(maxRetries = 2, initialDelay = 100L)
+        val viewModel = SearchViewModel(api, CoroutineScope(testDispatcher), policy)
+
+        viewModel.updateQuery("fail")
+        advanceTimeBy(400)
+        advanceUntilIdle()
+
+        val state = viewModel.searchResults.value
+        assertTrue { state is SearchState.Error }
+        assertEquals("Persistent error", (state as SearchState.Error).message)
+    }
+
+    @Test
+    fun `should not retry on non-retryable errors`() = runTest {
+        var attemptCount = 0
+        coEvery { api.search("test") } coAnswers {
+            attemptCount++
+            throw IllegalArgumentException("Validation error") // Non-retryable
+        }
+
+        val policy = RetryPolicy(3, shouldRetry = { it is IOException })
+        val viewModel = SearchViewModel(api, CoroutineScope(testDispatcher), policy)
+
+        viewModel.updateQuery("test")
+        advanceTimeBy(400)
+        advanceUntilIdle()
+
+        assertEquals(1, attemptCount) // Nie retry dla IllegalArgumentException
+        assertTrue { viewModel.searchResults.value is SearchState.Error }
+    }
+
+    @Test
+    fun `should use different retry policies for different scenarios`() = runTest {
+        var attemptCount = 0
+        coEvery { api.search("test") } coAnswers {
+            attemptCount++
+            if (attemptCount < 5) throw IOException("Network error")
+            listOf("success")
+        }
+
+        val aggressivePolicy = RetryPolicy(5, 50L, backoffMultiplier = 1.5)
+        val viewModel = SearchViewModel(api, CoroutineScope(testDispatcher), aggressivePolicy)
+
+        viewModel.updateQuery("test")
+        advanceTimeBy(400)
+        advanceUntilIdle()
+
+        assertTrue { viewModel.searchResults.value is SearchState.Success }
+        assertEquals(5, attemptCount)
     }
 }
